@@ -1,3 +1,5 @@
+use std::fmt::Display;
+use futures::future::{join_all, try_join_all};
 use s3::bucket::Bucket;
 use s3::creds::Credentials;
 use s3::creds::error::CredentialsError;
@@ -15,6 +17,9 @@ pub enum StorageError {
 
     #[error("S3 error: {0}")]
     S3StorageError(String),
+
+    #[error("File not found")]
+    NotFound
 }
 
 #[derive(Clone)]
@@ -65,11 +70,42 @@ impl S3Storage {
         Ok(())
     }
 
+    /// Stores multiple files under the same base key as `{key}/{label}.{extension}`.
+    /// Rolls back every upload if one fails.
+    pub async fn store_bulk<L: Display, B: AsRef<[u8]>>(
+        &self,
+        key: &str,
+        files: &[(L, B)],
+        extension: &str,
+        content_type: &str,
+    ) -> Result<(), StorageError> {
+        let keys: Vec<String> = files
+            .iter()
+            .map(|(label, _)| create_full_key(key, label, extension))
+            .collect();
+
+        let uploads = keys
+            .iter()
+            .zip(files)
+            .map(|(full_key, (_, file))| self.store(full_key, file.as_ref(), content_type));
+
+        if let Err(e) = try_join_all(uploads).await {
+            let _ = join_all(keys.iter().map(|k| self.delete(k))).await;
+            return Err(e);
+        }
+
+        Ok(())
+    }
+
     pub async fn get(
         &self,
         key: &str,
     ) -> Result<(String, Vec<u8>), StorageError> {
-        let response = self.client.get_object(key).await?;
+        let response = match self.client.get_object(key).await {
+            Ok(r) => {r}
+            Err(S3Error::HttpFailWithBody(404, _)) => { return Err(StorageError::NotFound); }
+            Err(e) => return Err(e.into()),
+        };
 
         let bytes = response.bytes().to_vec();
 
@@ -90,4 +126,8 @@ impl S3Storage {
 
         Ok(())
     }
+}
+
+fn create_full_key<L: Display>(key: &str, label: &L, extension: &str) -> String {
+    format!("{key}/{label}.{extension}")
 }

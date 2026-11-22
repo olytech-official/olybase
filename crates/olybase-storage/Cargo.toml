@@ -3,6 +3,12 @@ name = "olybase-storage"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+s3 = ["dep:rust-s3", "dep:futures"]
+image_converter = ["dep:image"]
+
 [dependencies]
-rust-s3 = { version = "0.38.0", default-features = false, features = ["tokio-rustls-tls"] }
-thiserror = "2.0.21"
+rust-s3 = { version = "0.38.0", optional = true, default-features = false, features = ["tokio-rustls-tls"] }
+image = { version = "0.25.10", optional = true }
+futures = {  version = "0.3.34", optional = true, default-features = false }
+thiserror = { version = "2.0.21" }
