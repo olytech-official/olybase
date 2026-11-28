@@ -41,5 +41,6 @@ password-hasher = ["security", "olybase-security/password-hasher"]
 ws = ["dep:olybase-ws"]
 
 # --- storage ---
-s3 = ["olybase-storage", "olybase-storage/s3"]
-image_converter = ["olybase-storage", "olybase-storage/image_converter"]
+storage = ["olybase-storage"]
+s3 = ["storage", "olybase-storage/s3"]
+image_converter = ["storage", "olybase-storage/image_converter"]
