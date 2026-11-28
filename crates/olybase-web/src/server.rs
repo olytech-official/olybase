@@ -1,24 +1,47 @@
 use std::net::{SocketAddr};
 use std::time::Duration;
-use tokio::net::{lookup_host, TcpListener};
-use axum::http::{HeaderValue, Method};
+use tokio::net::lookup_host;
+use axum::http::{HeaderName, HeaderValue, Method};
 use axum::http::header::{InvalidHeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use axum::{BoxError, Router};
+use axum::extract::DefaultBodyLimit;
 use tower_http::cors::CorsLayer;
+use crate::layers::http::{serve_http, serve_tls};
+use crate::layers::REQUEST_ID_HEADER;
+use crate::layers::rete_limit::apply_rate_limit;
+use crate::layers::trace::apply_tracing;
 
+/// Options for [`Server`]. Start from [`ServerOptions::default`] and override fields.
 pub struct ServerOptions {
+    /// Host name or IP address to bind to.
     pub host: String,
+    /// Port to bind to.
     pub port: u16,
 
+    /// Max body size in bytes
+    pub max_body_bytes: usize,
+
+    /// How long open connections get to finish on shutdown.
+    pub shutdown_timeout: Duration,
+
+    /// Requests per second each client may sustain.
     #[cfg(feature = "rate-limit")]
     pub rate_limit_per_second: u64,
+    /// Requests a client may make in a burst before being throttled.
     #[cfg(feature = "rate-limit")]
     pub rate_limit_burst: u32,
+    /// Key clients by `X-Forwarded-For` / `X-Real-IP` / `Forwarded` instead of the peer address.
+    /// Only enable this when a proxy you control overwrites those headers.
+    #[cfg(feature = "rate-limit")]
+    pub behind_proxy: bool,
 
+    /// Serve HTTPS instead of plain HTTP.
     #[cfg(feature = "tls")]
     pub use_https: bool,
     #[cfg(feature = "tls")]
+    /// Path to the PEM certificate chain.
     pub tls_cert_path: Option<String>,
+    /// Path to the PEM private key.
     #[cfg(feature = "tls")]
     pub tls_key_path: Option<String>,
 }
@@ -28,11 +51,16 @@ impl Default for ServerOptions {
         Self {
             host: "0.0.0.0".to_string(),
             port: 8080,
+            // 2 MiB
+            max_body_bytes: 2 * 1024 * 1024,
+            shutdown_timeout: Duration::from_secs(30),
 
             #[cfg(feature = "rate-limit")]
             rate_limit_per_second: 10,
             #[cfg(feature = "rate-limit")]
             rate_limit_burst: 30,
+            #[cfg(feature = "rate-limit")]
+            behind_proxy: false,
 
             #[cfg(feature = "tls")]
             use_https: false,
@@ -44,24 +72,28 @@ impl Default for ServerOptions {
     }
 }
 
+/// An HTTP(S) server built from a [`Router`] plus the configured middleware.
 pub struct Server {
+    /// The options this server was created with.
     pub options: ServerOptions,
     cors_layer: Option<CorsLayer>,
-    app: Option<Router>,
+    router: Option<Router>,
 }
 
 impl Server {
+    /// Creates a server with no router or CORS configured yet.
+    #[must_use]
     pub fn new(options: ServerOptions) -> Self {
         Server {
             options,
             cors_layer: None,
-            app: None,
+            router: None,
         }
     }
 
-    /// adds optional `cors` to the router
-    pub fn with_cors(mut self, origin_str: &str) -> Result<Self, InvalidHeaderValue> {
-        let origin = origin_str.parse::<HeaderValue>()?;
+    /// Enables CORS for a single origin, with credentials allowed.
+    pub fn with_cors(mut self, origin: &str) -> Result<Self, InvalidHeaderValue> {
+        let origin = origin.parse::<HeaderValue>()?;
 
         let cors = CorsLayer::new()
             .allow_origin(origin)
@@ -75,13 +107,15 @@ impl Server {
             ])
             .allow_credentials(true)
             .allow_headers([AUTHORIZATION, ACCEPT, CONTENT_TYPE])
+            .expose_headers([HeaderName::from_static(REQUEST_ID_HEADER)])
             .max_age(Duration::from_secs(3600));
 
         self.cors_layer = Some(cors);
         Ok(self)
     }
 
-    /// builds the `router`
+    /// Sets the router to serve, binding it to `state`.
+    #[must_use]
     pub fn with_router<T>(
         mut self,
         router: Router<T>,
@@ -89,69 +123,55 @@ impl Server {
     ) -> Self where
         T: Send + Sync + Clone + 'static,
     {
-        let mut app = router;
+        self.router = Some(router.with_state(state));
+        self
+    }
 
-        #[cfg(feature = "rate-limit")]
-        {
-            use tower_governor::governor::GovernorConfigBuilder;
-            use tower_governor::GovernorLayer;
-            use std::sync::Arc;
+    /// Binds and serves until Ctrl+C or SIGTERM, then shuts down gracefully.
+    pub async fn start_server(mut self) -> Result<(), BoxError> {
+        let router = self
+            .router
+            .take()
+            .ok_or("Router not initialized. Did you call .with_router(router, state)?")?;
 
-            let interval_ms = (1000 / self.options.rate_limit_per_second.max(1)).max(1);
+        let app = self.apply_layers(router)?;
+        let addr = self.resolve_addr().await?;
 
-            let config = GovernorConfigBuilder::default()
-                .per_millisecond(interval_ms)
-                .burst_size(self.options.rate_limit_burst)
-                .finish()
-                .expect("Failed to configure rate limiter");
-            app = app.layer(GovernorLayer::new(Arc::new(config)));
+        #[cfg(feature = "tls")]
+        if self.options.use_https {
+            return serve_tls(&self.options, app, addr).await;
         }
+
+        serve_http(app, addr, self.options.shutdown_timeout).await
+    }
+
+    /// Wraps the router in middleware. Each `.layer()` wraps the previous ones,
+    /// so the last layer added sees the request first.
+    fn apply_layers(&mut self, router: Router) -> Result<Router, BoxError> {
+        let mut app = router.layer(DefaultBodyLimit::max(self.options.max_body_bytes));
 
         #[cfg(feature = "compression")]
         {
-            use tower_http::compression::CompressionLayer;
-            app = app.layer(CompressionLayer::new());
+            app = app.layer(tower_http::compression::CompressionLayer::new());
         }
 
+        #[cfg(feature = "rate-limit")]
+        {
+            app = apply_rate_limit(&self.options, app)?;
+        }
+
+        // outside the rate limiter, so 429s still carry CORS headers
         if let Some(cors) = self.cors_layer.take() {
             app = app.layer(cors);
         }
 
+        // outermost, so every request is traced, including rejected ones
         #[cfg(feature = "tracing")]
         {
-            use axum::http::HeaderName;
-            use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
-            use tower_http::trace::{DefaultOnResponse, TraceLayer};
-            use tracing::Level;
-
-            let x_request_id = HeaderName::from_static("x-request-id");
-
-            app = app
-                .layer(
-                    TraceLayer::new_for_http()
-                        .make_span_with(|request: &axum::http::Request<_>| {
-                            let request_id = request
-                                .headers()
-                                .get("x-request-id")
-                                .and_then(|v| v.to_str().ok())
-                                .unwrap_or("unknown");
-
-                            tracing::info_span!(
-                                "http_request",
-                                method = %request.method(),
-                                uri = %request.uri(),
-                                version = ?request.version(),
-                                request_id = %request_id,
-                            )
-                        })
-                        .on_response(DefaultOnResponse::new().level(Level::INFO)),
-                )
-                .layer(PropagateRequestIdLayer::new(x_request_id.clone()))
-                .layer(SetRequestIdLayer::new(x_request_id, MakeRequestUuid));
+            app = apply_tracing(app);
         }
 
-        self.app = Some(app.with_state(state));
-        self
+        Ok(app)
     }
 
     async fn resolve_addr(&self) -> Result<SocketAddr, BoxError> {
@@ -159,58 +179,5 @@ impl Server {
             .await?
             .next()
             .ok_or_else(|| format!("Could not resolve {}:{}", self.options.host, self.options.port).into())
-    }
-
-    /// starts the `router`
-    pub async fn start_server(mut self) -> Result<(), BoxError> {
-        let app = self
-            .app
-            .take()
-            .ok_or("Router not initialized. Did you call .with_router(router, state)?")?;
-
-        let addr = self.resolve_addr().await?;
-
-        #[cfg(feature = "tracing")]
-        tracing::info!("Starting server on {}", addr);
-
-        #[cfg(feature = "tls")]
-        if self.options.use_https {
-            let tls_config = match (&self.options.tls_cert_path, &self.options.tls_key_path) {
-                (Some(cert_path), Some(key_path)) => {
-                    axum_server::tls_rustls::RustlsConfig::from_pem_file(cert_path, key_path).await?
-                }
-
-                #[cfg(feature = "tls-autogen")]
-                (None, None) => {
-                    eprintln!("[WARN] No TLS certs provided. Generating a self-signed cert via rcgen.");
-
-                    let subject_alt_names = vec!["localhost".to_string()];
-                    let cert_key = rcgen::generate_simple_self_signed(subject_alt_names)?;
-
-                    axum_server::tls_rustls::RustlsConfig::from_pem(
-                        cert_key.cert.pem().into_bytes(),
-                        cert_key.signing_key.serialize_pem().into_bytes(),
-                    )
-                        .await?
-                }
-
-                _ => return Err("Missing TLS cert/key paths. Provide paths or enable 'tls-autogen'".into()),
-            };
-
-            println!("Server running on https://{}", addr);
-
-            axum_server::bind_rustls(addr, tls_config)
-                .serve(app.into_make_service_with_connect_info::<SocketAddr>())
-                .await?;
-
-            return Ok(());
-        }
-
-        let listener = TcpListener::bind(addr).await?;
-        println!("Server running on http://{}", addr);
-
-        axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
-
-        Ok(())
     }
 }
