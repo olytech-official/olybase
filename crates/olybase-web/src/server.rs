@@ -8,7 +8,6 @@ use axum::extract::DefaultBodyLimit;
 use tower_http::cors::CorsLayer;
 use crate::layers::http::{serve_http, serve_tls};
 use crate::layers::REQUEST_ID_HEADER;
-use crate::layers::rete_limit::apply_rate_limit;
 use crate::layers::trace::apply_tracing;
 
 /// Options for [`Server`]. Start from [`ServerOptions::default`] and override fields.
@@ -157,7 +156,7 @@ impl Server {
 
         #[cfg(feature = "rate-limit")]
         {
-            app = apply_rate_limit(&self.options, app)?;
+            app = crate::layers::rete_limit::apply_rate_limit(&self.options, app)?;
         }
 
         // outside the rate limiter, so 429s still carry CORS headers
