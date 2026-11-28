@@ -21,7 +21,11 @@ olybase-ws = { path = "crates/olybase-ws", optional = true }
 olybase-web = { path = "crates/olybase-web", optional = true }
 
 [features]
-default = []
+default = [
+    "web",
+    "compression",
+    "tracing",
+]
 
 # --- web ---
 web = ["dep:olybase-web"]
@@ -41,6 +45,6 @@ password-hasher = ["security", "olybase-security/password-hasher"]
 ws = ["dep:olybase-ws"]
 
 # --- storage ---
-storage = ["olybase-storage"]
+storage = ["dep:olybase-storage"]
 s3 = ["storage", "olybase-storage/s3"]
 image_converter = ["storage", "olybase-storage/image_converter"]
