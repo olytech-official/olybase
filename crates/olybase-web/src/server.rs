@@ -8,7 +8,6 @@ use axum::extract::DefaultBodyLimit;
 use tower_http::cors::CorsLayer;
 use crate::layers::http::{serve_http, serve_tls};
 use crate::layers::REQUEST_ID_HEADER;
-use crate::layers::trace::apply_tracing;
 
 /// Options for [`Server`]. Start from [`ServerOptions::default`] and override fields.
 pub struct ServerOptions {
@@ -167,7 +166,7 @@ impl Server {
         // outermost, so every request is traced, including rejected ones
         #[cfg(feature = "tracing")]
         {
-            app = apply_tracing(app);
+            app = crate::layers::trace::apply_tracing(app);
         }
 
         Ok(app)
