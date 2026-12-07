@@ -9,6 +9,8 @@ use thiserror::Error;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+pub const COOKIE_NAME: &'static str = "refresh-token";
+
 #[derive(Debug, Error)]
 pub enum RefreshError {
     #[error("Refresh token not found")]
@@ -44,10 +46,20 @@ pub struct IssuedRefreshToken<U> {
     pub record: RefreshTokenRecord<U>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct RefreshTokenService {
     ttl: Duration,
     cookie_access_path: String,
+}
+
+impl Default for RefreshTokenService {
+    /// Creates a new [`RefreshTokenService`] configured with: [`ttl`] = 14 days and [`cookie_access_path`] = "/auth/fetch-auth".
+    fn default() -> Self {
+        Self {
+            ttl: Duration::from_hours(24 * 14),
+            cookie_access_path: "/auth/fetch-auth".to_string()
+        }
+    }
 }
 
 impl RefreshTokenService {
@@ -143,7 +155,7 @@ impl RefreshTokenService {
         let exp = OffsetDateTime::from_unix_timestamp(token.record.expires_at.timestamp())
             .map_err(|_| RefreshError::TimestampConversion)?;
 
-        Ok(Cookie::build(("refresh_token", token.plaintext_token.clone()))
+        Ok(Cookie::build((COOKIE_NAME, token.plaintext_token.clone()))
             .path(self.cookie_access_path.clone())
             .http_only(true)
             .secure(true)
@@ -153,7 +165,7 @@ impl RefreshTokenService {
     }
 
     pub fn create_logout_cookie(&self) -> Cookie<'static> {
-        Cookie::build(("refresh_token", ""))
+        Cookie::build((COOKIE_NAME, ""))
             .path(self.cookie_access_path.clone())
             .http_only(true)
             .secure(true)

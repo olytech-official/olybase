@@ -1,6 +1,7 @@
 pub mod tokens;
 pub mod extractors;
 pub mod user;
+pub mod tests;
 
 // autogen should not be enabled in release
 #[cfg(all(not(debug_assertions), feature = "jwt-autogen"))]
