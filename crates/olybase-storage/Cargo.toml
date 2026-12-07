@@ -8,7 +8,7 @@ s3 = ["dep:rust-s3", "dep:futures"]
 image_converter = ["dep:image"]
 
 [dependencies]
-rust-s3 = { version = "0.38.0", optional = true, default-features = false, features = ["tokio-rustls-tls"] }
+rust-s3 = { version = "0.39.0", optional = true, default-features = false, features = ["tokio-rustls-tls"] }
 image = { version = "0.25.10", optional = true }
 futures = {  version = "0.3.34", optional = true, default-features = false }
 thiserror = { version = "2.0.21" }

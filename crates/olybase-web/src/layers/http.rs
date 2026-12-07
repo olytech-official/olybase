@@ -2,7 +2,6 @@ use std::net::SocketAddr;
 use tokio::net::TcpListener;
 use std::time::Duration;
 use axum::{BoxError, Router};
-use tokio::signal::unix::signal;
 use tokio::sync::watch;
 use crate::layers::log::{log_info, log_warn};
 #[cfg(feature = "tls")]
@@ -116,7 +115,9 @@ async fn shutdown_signal() {
 
     #[cfg(unix)]
     let terminate = async {
-        match signal(tokio::signal::unix::SignalKind::terminate()) {
+        use tokio::signal::unix::{signal, SignalKind};
+
+        match signal(SignalKind::terminate()) {
             Ok(mut sig) => {
                 sig.recv().await;
             }

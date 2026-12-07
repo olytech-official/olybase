@@ -4,6 +4,14 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "json"] }
+http = { version = "1.6.0", default-features = false}
 serde = { version = "1.0.229", features = ["derive"] }
 chrono = { version = "0.4", default-features = false, features = ["serde", "clock"] }
+
+axum = { version = "0.8", optional = true, default-features = false, features = ["json"] }
+#ohkami = { version = "0.24", optional = true } // todo add ohmami support
+
+[features]
+default = []
+axum    = ["dep:axum"]
+#ohkami    = ["dep:axum"] // todo add ohmami support

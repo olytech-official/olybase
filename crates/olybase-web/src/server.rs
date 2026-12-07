@@ -6,10 +6,11 @@ use axum::http::header::{InvalidHeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE
 use axum::{BoxError, Router};
 use axum::extract::DefaultBodyLimit;
 use tower_http::cors::CorsLayer;
-use crate::layers::http::{serve_http, serve_tls};
+use crate::layers::http::{serve_http};
 use crate::layers::REQUEST_ID_HEADER;
 
 /// Options for [`Server`]. Start from [`ServerOptions::default`] and override fields.
+#[derive(Clone)]
 pub struct ServerOptions {
     /// Host name or IP address to bind to.
     pub host: String,
@@ -71,6 +72,7 @@ impl Default for ServerOptions {
 }
 
 /// An HTTP(S) server built from a [`Router`] plus the configured middleware.
+#[derive(Clone)]
 pub struct Server {
     /// The options this server was created with.
     pub options: ServerOptions,
@@ -124,20 +126,33 @@ impl Server {
         self.router = Some(router.with_state(state));
         self
     }
-
-    /// Binds and serves until Ctrl+C or SIGTERM, then shuts down gracefully.
-    pub async fn start_server(mut self) -> Result<(), BoxError> {
+    
+    /// Builds the final `Router` with all the configured middleware. Call this if you want to serve
+    /// the router manually instead of using `.start_server()`.
+    pub fn into_router(mut self) -> Result<Router, BoxError> {
         let router = self
             .router
             .take()
             .ok_or("Router not initialized. Did you call .with_router(router, state)?")?;
 
-        let app = self.apply_layers(router)?;
+        self.apply_layers(router)
+    }
+
+    /// Binds and serves until Ctrl+C or SIGTERM, then shuts down gracefully.
+    pub async fn start_server(mut self) -> Result<(), BoxError> {
         let addr = self.resolve_addr().await?;
+        let options = self.options.clone();
+        
+        let app = Self {
+            options,
+            cors_layer: self.cors_layer.take(),
+            router: self.router.take(),
+        }
+        .into_router()?;
 
         #[cfg(feature = "tls")]
         if self.options.use_https {
-            return serve_tls(&self.options, app, addr).await;
+            return crate::layers::http::serve_tls(&self.options, app, addr).await;
         }
 
         serve_http(app, addr, self.options.shutdown_timeout).await

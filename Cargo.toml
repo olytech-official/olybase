@@ -10,6 +10,7 @@ members = [
     "crates/olybase-storage",
     "crates/olybase-ws",
     "crates/olybase-web",
+    "crates/olybase-grpc",
 ]
 resolver = "3"
 
@@ -19,13 +20,20 @@ olybase-security = { path = "crates/olybase-security", optional = true }
 olybase-storage = { path = "crates/olybase-storage", optional = true }
 olybase-ws = { path = "crates/olybase-ws", optional = true }
 olybase-web = { path = "crates/olybase-web", optional = true }
+#olybase-grpc = { path = "crates/olybase-grpc", optional = true }
 
 [features]
-default = [
-    "web",
-    "compression",
-    "tracing",
-]
+# axum is the default for now
+default = ["axum", "web", "compression", "tracing"]
+
+# --- bundles ---
+full = ["web-full", "security-full", "ws", "storage-full", "tracing"]
+web-full = ["web", "tls", "compression", "rate-limit"]
+security-full = ["security", "jwt-autogen", "refresh-token", "password-hasher"]
+storage-full = ["storage", "s3", "image-converter"]
+
+# --- core ---
+axum = ["olybase-core/axum"]
 
 # --- web ---
 web = ["dep:olybase-web"]
@@ -47,4 +55,10 @@ ws = ["dep:olybase-ws"]
 # --- storage ---
 storage = ["dep:olybase-storage"]
 s3 = ["storage", "olybase-storage/s3"]
-image_converter = ["storage", "olybase-storage/image_converter"]
+image-converter = ["storage", "olybase-storage/image_converter"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[profile.dev.package.argon2]
+opt-level = 3

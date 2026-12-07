@@ -1,8 +1,4 @@
-use axum::{
-    Json,
-    http::StatusCode,
-    response::{IntoResponse, Response},
-};
+use http::StatusCode;
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -14,15 +10,6 @@ pub struct ApiResponse<T = ()> {
     pub data: Option<T>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
-}
-
-impl<T: Serialize> IntoResponse for ApiResponse<T> {
-    fn into_response(self) -> Response {
-        let status =
-            StatusCode::from_u16(self.status_code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-
-        (status, Json(self)).into_response()
-    }
 }
 
 impl<T: Serialize> ApiResponse<T> {
@@ -94,3 +81,29 @@ impl<T> ApiResponse<T> {
         Self::error(StatusCode::BAD_GATEWAY, message)
     }
 }
+
+// --- framework adapters ---
+
+#[cfg(feature = "axum")]
+mod axum_impl {
+    use axum::Json;
+    use axum::response::{IntoResponse, Response};
+    use http::StatusCode;
+    use serde::Serialize;
+    use super::ApiResponse;
+
+    impl<T: Serialize> IntoResponse for ApiResponse<T> {
+        fn into_response(self) -> Response {
+            let status =
+                StatusCode::from_u16(self.status_code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+
+            (status, Json(self)).into_response()
+        }
+    }
+}
+
+// todo add ohmami support
+// #[cfg(feature = "ohkami")]
+// mod ohkami_impl {
+//
+// }
