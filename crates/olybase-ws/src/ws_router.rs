@@ -38,7 +38,7 @@ impl HandlerError {
             "type": "error",
             "message": self.to_string()
         })
-        .to_string()
+            .to_string()
     }
 }
 
@@ -53,7 +53,7 @@ pub struct WsRouter<T, S>
 where
     S: Eq + Hash + Clone + Send + Sync + 'static,
 {
-    routes: HashMap<String, ErasedWsHandler<T, S>>,
+    routes: Arc<HashMap<String, ErasedWsHandler<T, S>>>,
 }
 
 impl<T, S> Default for WsRouter<T, S>
@@ -62,7 +62,7 @@ where
 {
     fn default() -> Self {
         Self {
-            routes: HashMap::new(),
+            routes: Arc::default(),
         }
     }
 }
@@ -93,16 +93,17 @@ where
             })
         });
 
-        self.routes.insert(event_type.to_string(), erased);
+        Arc::make_mut(&mut self.routes).insert(event_type.to_string(), erased);
         self
     }
 
     pub fn merge(mut self, other: Self) -> Self {
-        for (event_type, handler) in other.routes {
-            if self.routes.contains_key(&event_type) {
+        let routes = Arc::make_mut(&mut self.routes);
+        for (event_type, handler) in Arc::unwrap_or_clone(other.routes) {
+            if routes.contains_key(&event_type) {
                 panic!("WS Event Route conflict: '{event_type}' is already registered!");
             }
-            self.routes.insert(event_type, handler);
+            routes.insert(event_type, handler);
         }
         self
     }
