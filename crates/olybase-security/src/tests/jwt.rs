@@ -2,14 +2,14 @@
 mod tests {
     use std::fs;
     use std::time::Duration;
-    use axum_extra::extract::cookie::SameSite;
-    use chrono::Utc;
+    use cookie::SameSite;
     use jsonwebtoken::{encode, EncodingKey, Header, Algorithm};
     use jsonwebtoken::errors::ErrorKind;
     use serde::{Deserialize, Serialize};
     use time::OffsetDateTime;
     use uuid::Uuid;
-    use crate::tokens::jwt::{ClaimsData, JwtError, JwtService};
+    use crate::tokens::jwt;
+    use crate::tokens::jwt::{ClaimsData, JwtError, JwtService, COOKIE_NAME};
 
     const HOUR: Duration = Duration::from_secs(60 * 60);
     const USER_ID: u16 = 69; // haha, funny number
@@ -62,7 +62,7 @@ mod tests {
             exp: i64,
         }
 
-        let now = Utc::now().timestamp();
+        let now = OffsetDateTime::now_utc().unix_timestamp();
         let raw = Raw { sub: USER_ID, role: "admin", iat: now - 3600, exp: now + seconds };
 
         encode(&Header::new(Algorithm::EdDSA), &raw, key).unwrap()
@@ -81,9 +81,9 @@ mod tests {
 
     #[test]
     fn secure_cookie_and_ttl_expiring() {
-        let before = Utc::now().timestamp();
+        let before = OffsetDateTime::now_utc().unix_timestamp();
         let cookie = service().create(claims()).unwrap();
-        let after = Utc::now().timestamp();
+        let after = OffsetDateTime::now_utc().unix_timestamp();
 
         assert_eq!(cookie.name(), "jwt");
         assert_eq!(cookie.path(), Some("/"));
@@ -169,9 +169,10 @@ mod tests {
     fn logout_cookie() {
         let cookie = service().create_logout_cookie();
 
-        assert_eq!(cookie.name(), "jwt");
+        assert_eq!(cookie.name(), COOKIE_NAME);
         assert_eq!(cookie.value(), "");
-        assert_eq!(cookie.path(), Some("/"));
-        assert_eq!(cookie.expires_datetime(), Some(OffsetDateTime::UNIX_EPOCH));
+        assert_eq!(cookie.max_age(), Some(time::Duration::ZERO));
+        assert_eq!(cookie.path(), Some(jwt::COOKIE_PATH));
+        assert!(cookie.expires_datetime().unwrap() < OffsetDateTime::now_utc());
     }
 }

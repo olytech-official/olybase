@@ -1,12 +1,14 @@
 use std::fs;
 use std::time::Duration;
-use axum_extra::extract::cookie::{Cookie, SameSite};
-use chrono::{Utc};
+use cookie::{Cookie, SameSite};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use time::OffsetDateTime;
+
+pub(crate) const COOKIE_NAME: &str = "jwt";
+pub(crate) const COOKIE_PATH: &str = "/";
 
 #[derive(Debug, Error)]
 pub enum JwtError {
@@ -34,8 +36,8 @@ pub struct ClaimsData<T, S> {
 #[derive(Debug, Serialize, Deserialize)]
 struct Claims<T, S> {
     pub sub: S,
-    pub iat: usize,
-    pub exp: usize,
+    pub iat: i64,
+    pub exp: i64,
     #[serde(flatten)]
     pub custom: T,
 }
@@ -90,29 +92,21 @@ impl JwtService {
     }
 
     pub fn create<T: Serialize, S: Serialize>(&self, claims_data: ClaimsData<T, S>) -> Result<Cookie<'static>, JwtError> {
-        let now = Utc::now();
-        let exp = now + chrono::Duration::from_std(self.ttl).map_err(|_| JwtError::TimestampConversion)?;
+        let now = OffsetDateTime::now_utc();
+        let ttl = time::Duration::try_from(self.ttl).map_err(|_| JwtError::TimestampConversion)?;
+        let exp = now.checked_add(ttl).ok_or(JwtError::TimestampConversion)?;
 
         let claims = Claims {
             sub: claims_data.sub,
-            iat: now.timestamp() as usize,
-            exp: exp.timestamp() as usize,
+            iat: now.unix_timestamp(),
+            exp: exp.unix_timestamp(),
             custom: claims_data.custom,
         };
 
         let header = Header::new(Algorithm::EdDSA);
         let token = encode(&header, &claims, &self.encoding_key)?;
 
-        let cookie_exp = OffsetDateTime::from_unix_timestamp(exp.timestamp())
-            .map_err(|_| JwtError::TimestampConversion)?;
-
-        Ok(Cookie::build(("jwt", token))
-            .path("/")
-            .http_only(true)
-            .secure(true)
-            .same_site(SameSite::Lax)
-            .expires(cookie_exp)
-            .build())
+        Ok(Self::base_cookie(token).expires(exp).build())
     }
 
     pub fn verify<T: DeserializeOwned, S: DeserializeOwned>(&self, token: &str) -> Result<ClaimsData<T, S>, JwtError> {
@@ -125,12 +119,16 @@ impl JwtService {
     }
 
     pub fn create_logout_cookie(&self) -> Cookie<'static> {
-        Cookie::build(("jwt", ""))
-            .path("/")
+        let mut cookie = Self::base_cookie(String::new()).build();
+        cookie.make_removal();
+        cookie
+    }
+
+    fn base_cookie(value: String) -> cookie::CookieBuilder<'static> {
+        Cookie::build((COOKIE_NAME, value))
+            .path(COOKIE_PATH)
             .http_only(true)
             .secure(true)
             .same_site(SameSite::Lax)
-            .expires(OffsetDateTime::UNIX_EPOCH)
-            .build()
     }
 }

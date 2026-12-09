@@ -3,20 +3,12 @@ use std::sync::Arc;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
-use axum_extra::extract::{CookieJar};
 use serde::de::DeserializeOwned;
 use olybase_core::response::ApiResponse;
 use olybase_core::user::UserData;
+use crate::cookie::cookies::get_cookie;
+use crate::tokens::jwt;
 use crate::tokens::jwt::JwtService;
-
-// #[derive(Clone)]
-// pub struct AuthenticatedUser<T, ID = Uuid> {
-//     pub id: ID,
-//     pub custom: T,
-// }
-
-// pub type UuidUser<T> = AuthenticatedUser<T, Uuid>;
-// pub type SnowflakeUser<T> = AuthenticatedUser<T, i64>;
 
 #[derive(Clone)]
 pub struct AuthenticatedUser<T, ID>(pub UserData<T, ID>);
@@ -39,7 +31,6 @@ impl<T, ID> Deref for AuthenticatedUser<T, ID> {
 pub enum TokenError {
     Missing,
     Invalid,
-    ServiceMissing,
 }
 
 impl IntoResponse for TokenError {
@@ -50,9 +41,6 @@ impl IntoResponse for TokenError {
             }
             TokenError::Invalid => {
                 ApiResponse::<()>::unauthorized("Invalid or expired authentication token").into_response()
-            }
-            TokenError::ServiceMissing => {
-                ApiResponse::<()>::internal_server_error("Authentication services is unavailable").into_response()
             }
         }
     }
@@ -70,11 +58,7 @@ where
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let jwt_svc = Arc::<JwtService>::from_ref(state);
 
-        let jar = CookieJar::from_request_parts(parts, state)
-            .await
-            .map_err(|_| TokenError::Missing)?;
-
-        let cookie = jar.get("jwt").ok_or(TokenError::Missing)?;
+        let cookie = get_cookie(&parts.headers, jwt::COOKIE_NAME).ok_or(TokenError::Missing)?;
 
         let token_data = jwt_svc
             .verify::<T, ID>(cookie.value())

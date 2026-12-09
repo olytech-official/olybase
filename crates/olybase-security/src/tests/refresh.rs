@@ -2,13 +2,13 @@
 mod tests {
     use std::net::{IpAddr, Ipv4Addr};
     use std::time::Duration;
-    use axum_extra::extract::cookie::SameSite;
-    use chrono::Utc;
+    use cookie::SameSite;
     use time::OffsetDateTime;
+    use crate::tokens::refresh;
     use crate::tokens::refresh::{IssuedRefreshToken, RefreshError, RefreshTokenRecord, RefreshTokenService, COOKIE_NAME};
 
     const HOUR: Duration = Duration::from_secs(60 * 60);
-    const COOKIE_PATH: &str = "/refresh";
+    const COOKIE_PATH: &str = refresh::DEFAULT_COOKIE_PATH;
     const USER_ID: u16 = 69; // haha, funny number
 
     fn service() -> RefreshTokenService {
@@ -31,9 +31,9 @@ mod tests {
         let agent = Some("firefox".to_string());
         let ip = Some(IpAddr::V4(Ipv4Addr::LOCALHOST));
 
-        let before = Utc::now();
+        let before = OffsetDateTime::now_utc();
         let issued = service().issue(USER_ID, agent.clone(), ip).unwrap();
-        let after = Utc::now();
+        let after = OffsetDateTime::now_utc();
 
         let record = &issued.record;
         assert_eq!(record.user_id, USER_ID);
@@ -41,8 +41,8 @@ mod tests {
         assert_eq!(record.ip_address, ip);
         assert_eq!(record.parent_id, None);
         assert_eq!(record.revoked_at, None);
-        assert!(record.expires_at >= before + chrono::Duration::hours(1));
-        assert!(record.expires_at <= after + chrono::Duration::hours(1));
+        assert!(record.expires_at >= before + time::Duration::hours(1));
+        assert!(record.expires_at <= after + time::Duration::hours(1));
     }
 
     #[test]
@@ -89,7 +89,7 @@ mod tests {
     #[test]
     fn reused_token_also_revoked() {
         let mut old = issue();
-        old.record.revoked_at = Some(Utc::now());
+        old.record.revoked_at = Some(OffsetDateTime::now_utc());
 
         let result = rotate(&old.record, true);
 
@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn rejects_revoked_token() {
         let mut old = issue();
-        old.record.revoked_at = Some(Utc::now());
+        old.record.revoked_at = Some(OffsetDateTime::now_utc());
 
         let result = rotate(&old.record, false);
 
@@ -109,7 +109,7 @@ mod tests {
     #[test]
     fn rejects_expired_token() {
         let mut old = issue();
-        old.record.expires_at = Utc::now() - chrono::Duration::seconds(1);
+        old.record.expires_at = OffsetDateTime::now_utc() - time::Duration::seconds(1);
 
         let result = rotate(&old.record, false);
 
@@ -120,7 +120,7 @@ mod tests {
     fn private_cookie() {
         let issued = issue();
 
-        let cookie = service().create_cookie(&issued).unwrap();
+        let cookie = service().create_cookie(&issued);
 
         assert_eq!(cookie.name(), COOKIE_NAME);
         assert_eq!(cookie.value(), issued.plaintext_token);
@@ -130,7 +130,7 @@ mod tests {
         assert_eq!(cookie.same_site(), Some(SameSite::Strict));
         assert_eq!(
             cookie.expires_datetime().unwrap().unix_timestamp(),
-            issued.record.expires_at.timestamp()
+            issued.record.expires_at.unix_timestamp()
         );
     }
 
@@ -144,6 +144,7 @@ mod tests {
         assert_eq!(cookie.http_only(), Some(true));
         assert_eq!(cookie.secure(), Some(true));
         assert_eq!(cookie.same_site(), Some(SameSite::Strict));
-        assert_eq!(cookie.expires_datetime(), Some(OffsetDateTime::UNIX_EPOCH));
+        assert_eq!(cookie.max_age(), Some(time::Duration::ZERO));
+        assert!(cookie.expires_datetime().unwrap() < OffsetDateTime::now_utc());
     }
 }

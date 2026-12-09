@@ -1,15 +1,15 @@
 use std::net::IpAddr;
 use std::time::Duration;
-use axum_extra::extract::cookie::{Cookie, SameSite};
-use chrono::{DateTime, Utc};
+use cookie::{Cookie, CookieBuilder, SameSite};
 use rand::distr::Alphanumeric;
-use rand::{RngExt};
+use rand::RngExt;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-pub const COOKIE_NAME: &'static str = "refresh-token";
+pub const COOKIE_NAME: &str = "refresh-token";
+pub(crate) const DEFAULT_COOKIE_PATH: &str = "/auth/fetch-auth";
 
 #[derive(Debug, Error)]
 pub enum RefreshError {
@@ -22,10 +22,11 @@ pub enum RefreshError {
     #[error("Refresh token revoked")]
     Revoked,
 
+    /// Keep in mind that the whole family id should be rejected when this error occurs
     #[error("Refresh token reuse detected")]
     ReuseDetected,
 
-    #[error("Invalid timestamp conversion for cookie expiration")]
+    #[error("Refresh token TTL is out of range")]
     TimestampConversion,
 }
 
@@ -37,8 +38,8 @@ pub struct RefreshTokenRecord<U> {
     pub parent_id: Option<Uuid>,
     pub user_agent: Option<String>,
     pub ip_address: Option<IpAddr>,
-    pub expires_at: DateTime<Utc>,
-    pub revoked_at: Option<DateTime<Utc>>,
+    pub expires_at: OffsetDateTime,
+    pub revoked_at: Option<OffsetDateTime>,
 }
 
 pub struct IssuedRefreshToken<U> {
@@ -57,7 +58,7 @@ impl Default for RefreshTokenService {
     fn default() -> Self {
         Self {
             ttl: Duration::from_hours(24 * 14),
-            cookie_access_path: "/auth/fetch-auth".to_string()
+            cookie_access_path: DEFAULT_COOKIE_PATH.to_string()
         }
     }
 }
@@ -90,7 +91,7 @@ impl RefreshTokenService {
     ) -> Result<IssuedRefreshToken<U>, RefreshError> {
         let plaintext_token = Self::generate_token();
         let token_hash = Self::hash_token(&plaintext_token);
-        let expires_at = Utc::now() + chrono::Duration::from_std(self.ttl).map_err(|_| RefreshError::TimestampConversion)?;
+        let expires_at = self.expiry_from(OffsetDateTime::now_utc())?;
 
         let record = RefreshTokenRecord {
             id: Uuid::now_v7(),
@@ -125,13 +126,14 @@ impl RefreshTokenService {
             return Err(RefreshError::Revoked);
         }
 
-        if existing.expires_at < Utc::now() {
+        let now = OffsetDateTime::now_utc();
+        if existing.expires_at < now {
             return Err(RefreshError::Expired);
         }
 
         let plaintext_token = Self::generate_token();
         let token_hash = Self::hash_token(&plaintext_token);
-        let expires_at = Utc::now() + chrono::Duration::from_std(self.ttl).map_err(|_| RefreshError::TimestampConversion)?;
+        let expires_at = self.expiry_from(now)?;
 
         let record = RefreshTokenRecord {
             id: Uuid::now_v7(),
@@ -151,26 +153,26 @@ impl RefreshTokenService {
         })
     }
 
-    pub fn create_cookie<U>(&self, token: &IssuedRefreshToken<U>) -> Result<Cookie<'static>, RefreshError> {
-        let exp = OffsetDateTime::from_unix_timestamp(token.record.expires_at.timestamp())
-            .map_err(|_| RefreshError::TimestampConversion)?;
-
-        Ok(Cookie::build((COOKIE_NAME, token.plaintext_token.clone()))
-            .path(self.cookie_access_path.clone())
-            .http_only(true)
-            .secure(true)
-            .same_site(SameSite::Strict)
-            .expires(exp)
-            .build())
+    pub fn create_cookie<U>(&self, token: &IssuedRefreshToken<U>) -> Cookie<'static> {
+        self.base_cookie(token.plaintext_token.clone()).expires(token.record.expires_at).build()
     }
 
     pub fn create_logout_cookie(&self) -> Cookie<'static> {
-        Cookie::build((COOKIE_NAME, ""))
+        let mut cookie = self.base_cookie(String::new()).build();
+        cookie.make_removal();
+        cookie
+    }
+
+    fn base_cookie(&self, value: String) -> CookieBuilder<'static> {
+        Cookie::build((COOKIE_NAME, value))
             .path(self.cookie_access_path.clone())
             .http_only(true)
             .secure(true)
             .same_site(SameSite::Strict)
-            .expires(OffsetDateTime::UNIX_EPOCH)
-            .build()
+    }
+
+    fn expiry_from(&self, now: OffsetDateTime) -> Result<OffsetDateTime, RefreshError> {
+        let ttl = time::Duration::try_from(self.ttl).map_err(|_| RefreshError::TimestampConversion)?;
+        now.checked_add(ttl).ok_or(RefreshError::TimestampConversion)
     }
 }
