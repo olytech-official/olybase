@@ -33,7 +33,7 @@ security-full = ["security", "jwt-autogen", "refresh-token", "password-hasher"]
 storage-full = ["storage", "s3", "image-converter"]
 
 # --- core ---
-axum = ["olybase-core/axum"]
+axum = ["olybase-core/axum", "olybase-security/user_auth_guard"]
 
 # --- web ---
 web = ["dep:olybase-web"]

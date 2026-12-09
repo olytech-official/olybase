@@ -7,11 +7,13 @@ edition = "2024"
 jwt-autogen = ["dep:rcgen"]
 refresh-token = ["dep:rand", "dep:sha2", "dep:uuid"]
 
+user_auth_guard = ["dep:axum"]
+
 password-hasher = ["dep:argon2"]
 
 [dependencies]
 olybase-core = { path = "../olybase-core", features = ["axum"] }
-axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "json"] }
+axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "json"], optional = true }
 http = { version = "1.6.0", default-features = false}
 cookie = { version = "0.18.3", features = ["percent-encode"] }
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs", "use_pem"] }
