@@ -36,7 +36,7 @@ storage-full = ["storage", "s3", "image-converter"]
 axum = ["olybase-core/axum", "olybase-security/user_auth_guard"]
 
 # --- web ---
-web = ["dep:olybase-web"]
+web = ["dep:olybase-web", "axum"]
 tls = ["web", "olybase-web/tls"]
 tls-autogen = ["web", "olybase-web/tls-autogen"]
 compression = ["web", "olybase-web/compression"]
@@ -50,7 +50,7 @@ refresh-token = ["security", "olybase-security/refresh-token"]
 password-hasher = ["security", "olybase-security/password-hasher"]
 
 # --- websocket ---
-ws = ["dep:olybase-ws"]
+ws = ["dep:olybase-ws", "axum"]
 
 # --- storage ---
 storage = ["dep:olybase-storage"]
