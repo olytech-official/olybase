@@ -30,6 +30,12 @@ pub enum HandlerError {
 
     #[error("Deserialization error: {0}")]
     Deserialization(#[from] serde_json::Error),
+
+    #[error("Request timed out")]
+    Timeout,
+
+    #[error("Internal server error")]
+    Internal,
 }
 
 impl HandlerError {
@@ -93,7 +99,12 @@ where
             })
         });
 
-        Arc::make_mut(&mut self.routes).insert(event_type.to_string(), erased);
+        let routes = Arc::make_mut(&mut self.routes);
+        if routes.contains_key(event_type) {
+            panic!("WS Event Route conflict: '{event_type}' is already registered!");
+        }
+
+        routes.insert(event_type.to_string(), erased);
         self
     }
 
@@ -126,27 +137,13 @@ where
         &self,
         user: UserData<T, S>,
         text: &str,
-        gateway: &Arc<GatewayService<S>>,
-    ) -> Result<Option<String>, HandlerError> {
-        let event = match parse_event(text) {
-            Ok(evt) => evt,
-            Err(err) => {
-                gateway.broadcast_to_user(&user.id, err.to_ws_frame()).await;
-                return Err(err);
-            }
+        gateway: Arc<GatewayService<S>>,
+    ) -> Option<String> {
+        let result = match parse_event(text) {
+            Ok(event) => self.dispatch(event, gateway, user).await,
+            Err(err) => Err(err),
         };
-
-        match self.dispatch(event, gateway.clone(), user.clone()).await {
-            Ok(Some(response)) => {
-                gateway.broadcast_to_user(&user.id, response.clone()).await;
-                Ok(Some(response))
-            }
-            Ok(None) => Ok(None),
-            Err(err) => {
-                gateway.broadcast_to_user(&user.id, err.to_ws_frame()).await;
-                Err(err)
-            }
-        }
+        result.unwrap_or_else(|err| Some(err.to_ws_frame()))
     }
 }
 

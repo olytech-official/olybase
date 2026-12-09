@@ -7,12 +7,12 @@ use axum::{
 };
 use axum::extract::ws::{CloseFrame, Message};
 use futures_util::{SinkExt, StreamExt};
-use tokio::time::{interval_at, Instant, timeout};
+use tokio::time::{interval_at, Instant, timeout, MissedTickBehavior};
 use olybase_core::user::UserData;
 use crate::gateway_service::GatewayService;
 use crate::ws_router::WsRouter;
 use tokio::sync::broadcast::error::RecvError;
-
+use crate::HandlerError;
 
 /// Time between pings.
 const PING_EVERY: Duration = Duration::from_secs(30);
@@ -21,6 +21,9 @@ const PING_EVERY: Duration = Duration::from_secs(30);
 const IDLE_LIMIT: Duration = Duration::from_secs(75);
 
 const SEND_LIMIT: Duration = Duration::from_secs(10);
+
+/// Longest a single handler may run before the client gets a timeout error.
+const HANDLER_LIMIT: Duration = Duration::from_secs(30);
 
 pub const CLOSE_RESYNC: u16 = 4000;
 
@@ -36,6 +39,7 @@ pub async fn handle_socket<T, ID>(
     let (mut sender, mut receiver) = socket.split();
     let mut events = gateway.subscribe(&user.id);
     let mut ping = interval_at(Instant::now() + PING_EVERY, PING_EVERY);
+    ping.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut last_heard = Instant::now();
 
     let mut handling: Option<JoinHandle<Option<String>>> = None;
@@ -55,7 +59,7 @@ pub async fn handle_socket<T, ID>(
                 match reply {
                     Ok(Some(text)) => Message::Text(text.into()),
                     Ok(None) => continue,
-                    Err(_) => break, // the handler panicked
+                    Err(_) => Message::Text(HandlerError::Internal.to_ws_frame().into()),
                 }
             }
 
@@ -66,7 +70,9 @@ pub async fn handle_socket<T, ID>(
                     Some(Ok(Message::Text(text))) => {
                         let (router, gateway, user) = (ws_router.clone(), gateway.clone(), user.clone());
                         handling = Some(tokio::spawn(async move {
-                            router.handle_message(user, &text, &gateway).await.unwrap_or_else(|err| Some(err.to_ws_frame()))
+                            timeout(HANDLER_LIMIT, router.handle_message(user, &text, gateway))
+                                .await
+                                .unwrap_or_else(|_| Some(HandlerError::Timeout.to_ws_frame()))
                         }));
                         continue;
                     }
@@ -91,6 +97,10 @@ pub async fn handle_socket<T, ID>(
         if closing || !matches!(sent, Ok(Ok(()))) {
             break;
         }
+    }
+
+    if let Some(task) = handling.take() {
+        task.abort();
     }
 
     let _ = timeout(SEND_LIMIT, sender.close()).await;

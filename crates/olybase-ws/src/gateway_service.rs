@@ -16,11 +16,17 @@ where
     users: DashMap<T, Sender<Utf8Bytes>>,
 }
 
-impl<T: Eq + Hash + Clone> GatewayService<T> {
-    pub fn new() -> Self {
+impl<T: Eq + Hash + Clone> Default for GatewayService<T> {
+    fn default() -> Self {
         Self {
             users: DashMap::new(),
         }
+    }
+}
+
+impl<T: Eq + Hash + Clone> GatewayService<T> {
+    pub fn new() -> Self {
+        Self::default()
     }
 
     pub fn subscribe(self: &Arc<Self>, user_id: &T) -> Subscription<T> {
@@ -36,9 +42,24 @@ impl<T: Eq + Hash + Clone> GatewayService<T> {
         }
     }
 
+    /// Broadcast to a payload to a single users that has a live session.
     pub async fn broadcast_to_user(&self, user_id: &T, payload: impl Into<Utf8Bytes>) {
         if let Some(tx) = self.users.get(user_id) {
             let _ = tx.send(payload.into());
+        }
+    }
+
+    /// Broadcast to a payload to many users that have a live session.
+    pub async fn broadcast_to_users<'a, I>(&self, user_ids: I, payload: impl Into<Utf8Bytes>)
+    where
+        I: IntoIterator<Item = &'a T>,
+        T: 'a,
+    {
+        let payload = payload.into();
+        for user_id in user_ids {
+            if let Some(tx) = self.users.get(user_id) {
+                let _ = tx.send(payload.clone());
+            }
         }
     }
 }
