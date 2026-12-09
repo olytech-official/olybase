@@ -10,7 +10,7 @@ members = [
     "crates/olybase-storage",
     "crates/olybase-ws",
     "crates/olybase-web",
-    "crates/olybase-grpc",
+#    "crates/olybase-grpc",
 ]
 resolver = "3"
 
@@ -23,7 +23,7 @@ olybase-web = { path = "crates/olybase-web", optional = true }
 #olybase-grpc = { path = "crates/olybase-grpc", optional = true }
 
 [features]
-# axum is the default for now
+# Axum is the default for now
 default = ["axum", "web", "compression", "tracing"]
 
 # --- bundles ---
