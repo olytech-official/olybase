@@ -1,11 +1,17 @@
 use http::StatusCode;
 use serde::Serialize;
+use time::OffsetDateTime;
+
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Status { Success, Error }
 
 #[derive(Serialize)]
 pub struct ApiResponse<T = ()> {
-    pub status: String,
+    pub status: Status,
     pub status_code: u16,
-    pub timestamp: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub timestamp: OffsetDateTime,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<T>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -15,9 +21,9 @@ pub struct ApiResponse<T = ()> {
 impl<T: Serialize> ApiResponse<T> {
     pub fn success(message: &str, data: Option<T>) -> Self {
         Self {
-            status: "success".to_string(),
+            status: Status::Success,
             status_code: StatusCode::OK.as_u16(),
-            timestamp: chrono::Utc::now().to_rfc3339(),
+            timestamp: OffsetDateTime::now_utc(),
             data,
             message: Some(message.to_string()),
         }
@@ -25,9 +31,9 @@ impl<T: Serialize> ApiResponse<T> {
 
     pub fn success_with_code(message: &str, data: Option<T>, code: StatusCode) -> Self {
         Self {
-            status: "success".to_string(),
+            status: Status::Success,
             status_code: code.as_u16(),
-            timestamp: chrono::Utc::now().to_rfc3339(),
+            timestamp: OffsetDateTime::now_utc(),
             data,
             message: Some(message.to_string()),
         }
@@ -37,9 +43,9 @@ impl<T: Serialize> ApiResponse<T> {
 impl<T> ApiResponse<T> {
     pub fn error(code: StatusCode, message: &str) -> Self {
         Self {
-            status: "error".to_string(),
+            status: Status::Error,
             status_code: code.as_u16(),
-            timestamp: chrono::Utc::now().to_rfc3339(),
+            timestamp: OffsetDateTime::now_utc(),
             data: None,
             message: Some(message.to_string()),
         }

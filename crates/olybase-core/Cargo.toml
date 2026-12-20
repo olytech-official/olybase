@@ -4,9 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-http = { version = "1.6.0", default-features = false}
+http = { version = "1.6.0"}
 serde = { version = "1.0.229", features = ["derive"] }
-chrono = { version = "0.4", default-features = false, features = ["serde", "clock"] }
+time = { version = "0.3.55", features = ["serde", "formatting"]}
 
 thiserror = { version = "2.0.20", default-features = false }
 unicode-segmentation = { version = "1.14.0", default-features = false, optional = true }
