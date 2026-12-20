@@ -1,9 +1,13 @@
 use std::fmt::Display;
 use std::ops::RangeInclusive;
+use serde::{Deserialize, Serialize};
 use crate::validation::check::{StrValidator, MAX_GRAPHEME_BYTES};
 use crate::validation::error::ValidationError;
 use crate::validation::normalize::StrUtils;
+use crate::validation::username::Username;
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct DisplayName(String);
 
 impl DisplayName {
@@ -56,5 +60,11 @@ impl Display for DisplayName {
 impl AsRef<str> for DisplayName {
     fn as_ref(&self) -> &str {
         self.as_str()
+    }
+}
+
+impl From<DisplayName> for String {
+    fn from(username: DisplayName) -> Self {
+        username.0
     }
 }
