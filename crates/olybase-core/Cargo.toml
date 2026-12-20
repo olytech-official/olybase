@@ -8,10 +8,17 @@ http = { version = "1.6.0", default-features = false}
 serde = { version = "1.0.229", features = ["derive"] }
 chrono = { version = "0.4", default-features = false, features = ["serde", "clock"] }
 
+thiserror = { version = "2.0.20", default-features = false }
+unicode-segmentation = { version = "1.14.0", default-features = false, optional = true }
+emojis = { version = "0.9.1", default-features = false, optional = true }
+
 axum = { version = "0.8", optional = true, default-features = false, features = ["json"] }
 #ohkami = { version = "0.24", optional = true } // todo add ohmami support
 
 [features]
 default = []
+
+validation = ["dep:unicode-segmentation", "dep:emojis"]
+
 axum    = ["dep:axum"]
-#ohkami    = ["dep:axum"] // todo add ohmami support
+#ohkami    = ["dep:ohkami"] // todo add ohmami support

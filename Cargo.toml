@@ -34,6 +34,7 @@ storage-full = ["storage", "s3", "image-converter"]
 
 # --- core ---
 axum = ["olybase-core/axum", "olybase-security/user_auth_guard"]
+validation = ["olybase-core/validation"]
 
 # --- web ---
 web = ["dep:olybase-web", "axum"]
