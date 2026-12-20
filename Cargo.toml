@@ -2,10 +2,12 @@
 name = "olybase"
 version = "0.1.0"
 edition = "2024"
-description = "Olybase is a modular, extensible meta-framework and wrapper built on top of Axum and Tokio"
+description = "Modular meta-framework built on Axum: web server, auth, WebSockets, storage and input validation, each behind an opt-in feature"
 license = "Apache-2.0"
 repository = "https://github.com/olytech-official/olybase"
 readme = "README.md"
+keywords = ["axum", "framework", "web", "backend"]
+categories = ["web-programming::http-server"]
 
 [workspace]
 members = [
@@ -19,11 +21,11 @@ members = [
 resolver = "3"
 
 [dependencies]
-olybase-core = { path = "crates/olybase-core" }
-olybase-security = { path = "crates/olybase-security", optional = true }
-olybase-storage = { path = "crates/olybase-storage", optional = true }
-olybase-ws = { path = "crates/olybase-ws", optional = true }
-olybase-web = { path = "crates/olybase-web", optional = true }
+olybase-core = { version = "0.1.0", path = "crates/olybase-core" }
+olybase-security = { version = "0.1.0", path = "crates/olybase-security", optional = true }
+olybase-storage = { version = "0.1.0", path = "crates/olybase-storage", optional = true }
+olybase-ws = { version = "0.1.0", path = "crates/olybase-ws", optional = true }
+olybase-web = { version = "0.1.0", path = "crates/olybase-web", optional = true }
 #olybase-grpc = { path = "crates/olybase-grpc", optional = true }
 
 [features]

@@ -2,9 +2,12 @@
 name = "olybase-ws"
 version = "0.1.0"
 edition = "2024"
+description = "WebSocket connection handling for olybase on top of Axum"
+license = "Apache-2.0"
+repository = "https://github.com/olytech-official/olybase"
 
 [dependencies]
-olybase-core = { path = "../olybase-core" }
+olybase-core = { version = "0.1.0", path = "../olybase-core" }
 dashmap = { version = "6.2.1", default-features = false }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1.0.229", features = ["derive"] }

@@ -85,35 +85,12 @@ Whether you need a lightweight microservice or a full-featured backend complete 
 
 ### Built With & Workspace Crates
 
-This section should list any major frameworks/libraries used to bootstrap your project. Leave any add-ons/plugins for the acknowledgements section. Here are a few examples.
-
 Olybase is structured as a Cargo workspace with dedicated modular crates:
-* `olybase-core` - SoonTM
-* `olybase-security` - SoonTM
-* `olybase-web` - SoonTM
-* `olybase-ws` - SoonTM
-* `olybase-storage` - SoonTM
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-### Features & Cargo Flags
-
-Control your binary size and dependencies by enabling only the features you need in your `Cargo.toml`:
-
-| Feature Flag | Enables Sub-crates / Functionality |
-| :--- | :--- |
-| `web` | Enables `olybase-web` routing and server capabilities |
-| `tls` | Enables web layer TLS support (`olybase-web/tls`) |
-| `tls-autogen` | Enables automatic TLS certificate generation |
-| `compression` | Enables response compression middleware |
-| `rate-limit` | Enables request rate-limiting utilities |
-| `tracing` | Enables structured logging and tracing support |
-| `security` | Enables `olybase-security` framework |
-| `jwt-autogen` | Enables automatic JWT secret / token generation tools |
-| `refresh-token` | Enables secure refresh token workflows |
-| `password-hasher` | Enables secure password hashing utilities |
-| `ws` | Enables `olybase-ws` for WebSockets |
-| `storage` | Enables `olybase-storage` for data persistence |
+* `olybase-core` - Shared building blocks for olybase: a JSON API response envelope and validated string types such as usernames and display names
+* `olybase-security` - Authentication for olybase: JWTs, auth cookies, refresh tokens, Argon2 password hashing and an Axum auth guard
+* `olybase-web` - Axum server setup for olybase with CORS, compression, rate limiting, request tracing and TLS via rustls
+* `olybase-ws` - WebSocket connection handling for olybase on top of Axum
+* `olybase-storage` - File storage for olybase: S3-compatible object storage and image conversion
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -131,15 +108,7 @@ This is an example of how to list things you need to use the software and how to
 
 _Below is an example of how you can instruct your audience on installing and setting up your app. This template doesn't rely on any external dependencies or services._
 
-1. Clone the repo
-   ```sh
-   git clone https://github.com/olytech-official/olybase.git
-   ```
-2. Navigate into the directory
-   ```sh
-   cd olybase
-   ```
-3. Add Olybase to your project dependency list (with your chosen features) in your app's Cargo.toml:
+1. Add Olybase to your project dependency list (with your chosen features) in your app's Cargo.toml:
   ```sh
    [dependencies]
    olybase = { version = "0.1.0", features = ["web", "security", "jwt-autogen", "tls"] }
@@ -165,12 +134,7 @@ Here is a quick example of how you can set up a basic server using Olybase:
 <!-- ROADMAP -->
 ## Roadmap
 
-- [x] Establish modular workspace architecture (core, security, web, ws, storage)
-- [x] Implement optional security features (JWT, Password Hashing, Refresh Tokens)
-- [x] Implement web middleware features (Tracing, Rate-limiting, Compression)
-- [ ] Add a Database storage option (postgres and sqlite via sqlx)
-- [ ] Add comprehensive integration test suite across all workspace crates
-- [ ] Publish official crates to crates.io
+- [ ] ToDo
 
 See the [open issues](https://github.com/olytech-official/olybase/issues) for a full list of proposed features (and known issues).
 
@@ -221,22 +185,3 @@ Project Link: [https://github.com/olytech-official/olybase](https://github.com/o
 [issues-url]: https://github.com/olytech-official/olybase/issues
 [license-shield]: https://img.shields.io/github/license/olytech-official/olybase.svg?style=for-the-badge
 [license-url]: https://github.com/olytech-official/olybase/blob/master/LICENSE.txt
-[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
-[linkedin-url]: https://linkedin.com/in/othneildrew
-[product-screenshot]: images/screenshot.png
-[Next.js]: https://img.shields.io/badge/next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white
-[Next-url]: https://nextjs.org/
-[React.js]: https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB
-[React-url]: https://reactjs.org/
-[Vue.js]: https://img.shields.io/badge/Vue.js-35495E?style=for-the-badge&logo=vuedotjs&logoColor=4FC08D
-[Vue-url]: https://vuejs.org/
-[Angular.io]: https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white
-[Angular-url]: https://angular.io/
-[Svelte.dev]: https://img.shields.io/badge/Svelte-4A4A55?style=for-the-badge&logo=svelte&logoColor=FF3E00
-[Svelte-url]: https://svelte.dev/
-[Laravel.com]: https://img.shields.io/badge/Laravel-FF2D20?style=for-the-badge&logo=laravel&logoColor=white
-[Laravel-url]: https://laravel.com
-[Bootstrap.com]: https://img.shields.io/badge/Bootstrap-563D7C?style=for-the-badge&logo=bootstrap&logoColor=white
-[Bootstrap-url]: https://getbootstrap.com
-[JQuery.com]: https://img.shields.io/badge/jQuery-0769AD?style=for-the-badge&logo=jquery&logoColor=white
-[JQuery-url]: https://jquery.com 

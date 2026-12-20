@@ -2,6 +2,9 @@
 name = "olybase-web"
 version = "0.1.0"
 edition = "2024"
+description = "Axum server setup for olybase with CORS, compression, rate limiting, request tracing and TLS via rustls"
+license = "Apache-2.0"
+repository = "https://github.com/olytech-official/olybase"
 
 [features]
 tls = ["dep:axum-server", "axum-server/tls-rustls"]

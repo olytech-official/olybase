@@ -2,6 +2,9 @@
 name = "olybase-storage"
 version = "0.1.0"
 edition = "2024"
+description = "File storage for olybase: S3-compatible object storage and image conversion"
+license = "Apache-2.0"
+repository = "https://github.com/olytech-official/olybase"
 
 [features]
 s3 = ["dep:rust-s3", "dep:futures"]

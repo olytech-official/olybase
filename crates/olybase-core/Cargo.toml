@@ -2,6 +2,9 @@
 name = "olybase-core"
 version = "0.1.0"
 edition = "2024"
+description = "Shared building blocks for olybase: a JSON API response envelope and validated string types such as usernames and display names"
+license = "Apache-2.0"
+repository = "https://github.com/olytech-official/olybase"
 
 [dependencies]
 http = { version = "1.6.0"}
