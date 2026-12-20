@@ -27,7 +27,7 @@ olybase-web = { path = "crates/olybase-web", optional = true }
 default = ["axum", "web", "compression", "tracing"]
 
 # --- bundles ---
-full = ["web-full", "security-full", "ws", "storage-full", "tracing"]
+full = ["web-full", "security-full", "ws", "storage-full", "tracing", "validation"]
 web-full = ["web", "tls", "compression", "rate-limit"]
 security-full = ["security", "jwt-autogen", "refresh-token", "password-hasher"]
 storage-full = ["storage", "s3", "image-converter"]
