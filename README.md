@@ -134,7 +134,14 @@ Here is a quick example of how you can set up a basic server using Olybase:
 <!-- ROADMAP -->
 ## Roadmap
 
-- [ ] ToDo
+This roadmap is more of an idea board than a plan.
+
+- [ ] Adding more useful optional features (never done)
+- [ ] Adding more HTTP routers (like ohkami)
+- [ ] WebTransport support via wtransport (WebTransport is still a draft)
+- [ ] Making SQLx work more like Doctrine ORM (don't know if it's possible)
+- [ ] Adding gRPC
+- [ ] Clustering WebSockets across olybase instances (gossip mesh, no Redis/NATS needed)
 
 See the [open issues](https://github.com/olytech-official/olybase/issues) for a full list of proposed features (and known issues).
 
