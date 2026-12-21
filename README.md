@@ -136,6 +136,7 @@ Here is a quick example of how you can set up a basic server using Olybase:
 
 This roadmap is more of an idea board than a plan.
 
+- [ ] **Important:** Adding more tests
 - [ ] Adding more useful optional features (never done)
 - [ ] Adding more HTTP routers (like ohkami)
 - [ ] WebTransport support via wtransport (WebTransport is still a draft)
