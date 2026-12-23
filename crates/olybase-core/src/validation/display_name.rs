@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 use crate::validation::check::{StrValidator, MAX_GRAPHEME_BYTES};
 use crate::validation::error::ValidationError;
 use crate::validation::normalize::StrUtils;
-use crate::validation::username::Username;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
