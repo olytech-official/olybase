@@ -33,15 +33,6 @@ impl PasswordService {
     /// A cryptographically random salt is generated automatically for each call.
     /// The returned string embeds the algorithm version, cost parameters, salt,
     /// and hash digest, making it self-contained for database storage.
-    ///
-    /// # Errors
-    ///
-    /// Returns an [`argon2::password_hash::Error`] if random salt generation
-    /// fails or if the password exceeds the maximum allowed length.
-    ///
-    ///  # Performance
-    ///
-    /// Argon2 is intentionally CPU- and memory-intensive.
     pub fn hash(&self, password: impl AsRef<[u8]>) -> Result<String, argon2::password_hash::Error> {
         let hash = self.argon2
             .hash_password(password.as_ref())?
@@ -68,3 +59,6 @@ impl PasswordService {
             .is_ok()
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,7 +1,7 @@
 #[cfg(all(test, feature = "password-hasher"))]
 mod tests {
+    use crate::password::PasswordService;
     use argon2::{Algorithm, Argon2, Params, Version};
-    use crate::user::password::PasswordService;
 
     const PASSWORD: &'static str = "password";
     const PASSWORD_WRONG: &'static str = "passwordWrong";

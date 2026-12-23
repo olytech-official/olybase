@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 use time::OffsetDateTime;
 use uuid::Uuid;
+use crate::cookies::secure_cookie;
 
 pub const COOKIE_NAME: &str = "refresh-token";
 pub(crate) const DEFAULT_COOKIE_PATH: &str = "/auth/fetch-auth";
@@ -164,11 +165,7 @@ impl RefreshTokenService {
     }
 
     fn base_cookie(&self, value: String) -> CookieBuilder<'static> {
-        Cookie::build((COOKIE_NAME, value))
-            .path(self.cookie_access_path.clone())
-            .http_only(true)
-            .secure(true)
-            .same_site(SameSite::Strict)
+        secure_cookie(COOKIE_NAME, value, self.cookie_access_path.to_string(), SameSite::Strict)
     }
 
     fn expiry_from(&self, now: OffsetDateTime) -> Result<OffsetDateTime, RefreshError> {
@@ -176,3 +173,6 @@ impl RefreshTokenService {
         now.checked_add(ttl).ok_or(RefreshError::TimestampConversion)
     }
 }
+
+#[cfg(test)]
+mod tests;

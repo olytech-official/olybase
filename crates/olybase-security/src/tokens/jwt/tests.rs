@@ -1,15 +1,15 @@
 #[cfg(all(test, feature = "jwt-autogen"))]
 mod tests {
+    use cookie::SameSite;
+    use jsonwebtoken::errors::ErrorKind;
+    use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
+    use serde::{Deserialize, Serialize};
     use std::fs;
     use std::time::Duration;
-    use cookie::SameSite;
-    use jsonwebtoken::{encode, EncodingKey, Header, Algorithm};
-    use jsonwebtoken::errors::ErrorKind;
-    use serde::{Deserialize, Serialize};
     use time::OffsetDateTime;
     use uuid::Uuid;
-    use crate::tokens::jwt;
-    use crate::tokens::jwt::{ClaimsData, JwtError, JwtService, COOKIE_NAME};
+    use crate::{ClaimsData, JwtError, JwtService};
+    use crate::tokens::jwt::{COOKIE_NAME, COOKIE_PATH};
 
     const HOUR: Duration = Duration::from_secs(60 * 60);
     const USER_ID: u16 = 69; // haha, funny number
@@ -172,7 +172,7 @@ mod tests {
         assert_eq!(cookie.name(), COOKIE_NAME);
         assert_eq!(cookie.value(), "");
         assert_eq!(cookie.max_age(), Some(time::Duration::ZERO));
-        assert_eq!(cookie.path(), Some(jwt::COOKIE_PATH));
+        assert_eq!(cookie.path(), Some(COOKIE_PATH));
         assert!(cookie.expires_datetime().unwrap() < OffsetDateTime::now_utc());
     }
 }

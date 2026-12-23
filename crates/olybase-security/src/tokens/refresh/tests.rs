@@ -1,14 +1,14 @@
 #[cfg(test)]
 mod tests {
+    use cookie::SameSite;
     use std::net::{IpAddr, Ipv4Addr};
     use std::time::Duration;
-    use cookie::SameSite;
     use time::OffsetDateTime;
-    use crate::tokens::refresh;
-    use crate::tokens::refresh::{IssuedRefreshToken, RefreshError, RefreshTokenRecord, RefreshTokenService, COOKIE_NAME};
+    use crate::{RefreshError, RefreshTokenService};
+    use crate::tokens::refresh::{IssuedRefreshToken, DEFAULT_COOKIE_PATH, RefreshTokenRecord, COOKIE_NAME};
 
     const HOUR: Duration = Duration::from_secs(60 * 60);
-    const COOKIE_PATH: &str = refresh::DEFAULT_COOKIE_PATH;
+    const COOKIE_PATH: &str = DEFAULT_COOKIE_PATH;
     const USER_ID: u16 = 69; // haha, funny number
 
     fn service() -> RefreshTokenService {

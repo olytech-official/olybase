@@ -1,13 +1,14 @@
 use std::fs;
 use std::time::Duration;
-use cookie::{Cookie, SameSite};
+use cookie::{Cookie, CookieBuilder, SameSite};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use time::OffsetDateTime;
+use crate::cookies::secure_cookie;
 
-pub(crate) const COOKIE_NAME: &str = "jwt";
+pub const COOKIE_NAME: &str = "jwt";
 pub(crate) const COOKIE_PATH: &str = "/";
 
 #[derive(Debug, Error)]
@@ -124,11 +125,10 @@ impl JwtService {
         cookie
     }
 
-    fn base_cookie(value: String) -> cookie::CookieBuilder<'static> {
-        Cookie::build((COOKIE_NAME, value))
-            .path(COOKIE_PATH)
-            .http_only(true)
-            .secure(true)
-            .same_site(SameSite::Lax)
+    fn base_cookie(value: String) -> CookieBuilder<'static> {
+        secure_cookie(COOKIE_NAME, value, COOKIE_PATH.to_string(), SameSite::Lax)
     }
 }
+
+#[cfg(all(test, feature = "jwt-autogen"))]
+mod tests;
