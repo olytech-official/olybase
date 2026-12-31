@@ -4,7 +4,6 @@ mod layers;
 pub mod router;
 
 pub use router::Router;
-pub use router::axum::AxumRouter;
 
 pub use axum::BoxError;
 

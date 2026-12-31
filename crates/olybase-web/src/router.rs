@@ -1,4 +1,3 @@
-pub mod axum;
 pub use http::Method;
 
 #[derive(Debug, Clone)]
@@ -13,15 +12,17 @@ pub struct InnerRouter<H> {
     pub handler: H,
 }
 
-pub struct Router<H> {
+pub struct Router<H = ()> {
     routes: Vec<InnerRouter<H>>,
 }
 
-impl<H> Router<H> {
+impl<H: Clone + Send + Sync + 'static> Router<H> {
+    #[must_use]
     pub fn new() -> Self {
         Self { routes: Vec::new() }
     }
 
+    #[must_use]
     pub fn add(
         mut self,
         method: Method,
