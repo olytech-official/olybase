@@ -1942,6 +1942,7 @@ dependencies = [
  "http",
  "rcgen",
  "schemars",
+ "thiserror 2.0.21",
  "tokio",
  "tower-http 0.7.1",
  "tower_governor",
