@@ -1,3 +1,5 @@
+mod axum;
+
 use std::collections::HashSet;
 pub use http::Method;
 
