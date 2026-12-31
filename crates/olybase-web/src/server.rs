@@ -1,8 +1,8 @@
 use std::net::{SocketAddr};
 use std::time::Duration;
 use tokio::net::lookup_host;
-use axum::http::{HeaderName, HeaderValue, Method};
-use axum::http::header::{InvalidHeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE};
+use http::{HeaderName, HeaderValue, Method};
+use http::header::{InvalidHeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use axum::{BoxError, Router};
 use axum::extract::DefaultBodyLimit;
 use tower_http::cors::CorsLayer;

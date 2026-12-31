@@ -49,6 +49,7 @@ tls-autogen = ["web", "olybase-web/tls-autogen"]
 compression = ["web", "olybase-web/compression"]
 rate-limit = ["web", "olybase-web/rate-limit"]
 tracing = ["web", "olybase-web/tracing"]
+openapi = ["web", "olybase-web/openapi"]
 
 # --- security ---
 security = ["dep:olybase-security"]
