@@ -1,9 +1,6 @@
 pub mod server;
 pub mod extractors;
 mod layers;
-pub mod router;
-
-pub use router::Router;
 
 pub use axum::BoxError;
 

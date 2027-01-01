@@ -31,6 +31,4 @@ governor = { version = "0.10.4", optional = true, default-features = false }
 tracing = { version = "0.1.45", optional = true }
 tracing-subscriber = { version = "0.3.23", optional = true, features = ["env-filter", "fmt"] }
 tokio = { version = "1", features = ["full"] }
-aide = { version = "0.16.0-alpha.4", optional = true, default-features = false, features = ["axum-json", "axum-query"] }
 schemars = { version = "1.2.3", optional = true }
-thiserror = "2.0.21"
