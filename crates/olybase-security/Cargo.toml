@@ -17,9 +17,13 @@ password-hasher = ["dep:argon2"]
 # Framework intergration
 axum = ["dep:axum", "olybase-core/axum"]
 
+# OpenApi
+openapi = ["axum", "dep:aide"]
+
 [dependencies]
-olybase-core = { version = "0.1.0", path = "../olybase-core", features = ["axum"] }
+olybase-core = { version = "0.1.0", path = "../olybase-core" }
 axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "json"], optional = true }
+aide = { version = "0.15", optional = true, default-features = false }
 http = { version = "1.6.0", default-features = false}
 cookie = { version = "0.18.3", features = ["percent-encode"] }
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs", "use_pem"] }

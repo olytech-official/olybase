@@ -18,7 +18,6 @@ tracing = [
     "tower-http/request-id",
     "tower-http/util"
 ]
-openapi = ["dep:aide", "dep:schemars"]
 
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "json"] }
